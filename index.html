@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VIKIT RUNNER : นักวิ่งพิชิตอาณาจักรคำกริยา</title>
+    <!-- Google Font: Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js for sound effects (no speech) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Sarabun', sans-serif;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            background: #1e293b;
+            touch-action: none;
+        }
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100dvh;
+            display: block;
+            z-index: 1;
+        }
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        .btn-3d {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.25);
+        }
+        .btn-3d:hover {
+            filter: brightness(1.08);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0,0,0,0.25);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.25);
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        @keyframes floatY {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatY 2.5s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .thai-text {
+            line-height: 1.45;
+        }
+    </style>
+</head>
+<body class="text-white overflow-hidden">
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- UI Layer -->
+    <div id="ui-layer" class="ui-layer flex flex-col justify-between p-2 sm:p-4">
+
+        <!-- Toast / Feedback Banner -->
+        <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+        <!-- MAIN MENU -->
+        <div id="screen-menu" class="interactive absolute inset-0 flex flex-col items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-sky-900/40 via-transparent to-slate-900/75">
+            <!-- Header Bar -->
+            <div class="w-full max-w-5xl flex items-center justify-between gap-2">
+                <div class="glass-panel rounded-2xl px-3 py-1.5 flex items-center gap-3 text-sm sm:text-base">
+                    <span class="font-bold text-amber-300">Lv.<span id="menu-level">1</span></span>
+                    <div class="w-16 sm:w-24 h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                        <div id="menu-exp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400" style="width: 10%"></div>
+                    </div>
+                    <span class="text-yellow-300 font-bold flex items-center gap-1">🪙 <span id="menu-coins">0</span></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openModal('modal-howto')" class="glass-panel btn-3d rounded-xl px-3 py-1.5 text-sm font-bold text-sky-200">วิธีเล่น</button>
+                    <button onclick="openModal('modal-settings')" class="glass-panel btn-3d rounded-xl px-3 py-1.5 text-sm font-bold text-white">⚙️</button>
+                </div>
+            </div>
+
+            <!-- Center Title (Leave space for 3D character) -->
+            <div class="text-center animate-float -mt-2 sm:mt-0">
+                <div class="inline-block px-4 py-1 rounded-full bg-amber-400/90 text-slate-900 font-extrabold text-xs sm:text-sm tracking-wide mb-2 shadow-lg">
+                    เกมการศึกษาภาษาไทย ป.4–5 (วิกรรถกริยา)
+                </div>
+                <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight drop-shadow-[0_5px_0_rgba(15,23,42,0.9)] bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+                    VIKIT RUNNER
+                </h1>
+                <p class="text-sm sm:text-lg font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] thai-text">
+                    นักวิ่งพิชิตอาณาจักรคำกริยา : คือ • เป็น • เหมือน • คล้าย • เท่า
+                </p>
+            </div>
+
+            <!-- Bottom Menu Buttons -->
+            <div class="w-full max-w-2xl flex flex-col gap-2.5 sm:gap-3">
+                <!-- Difficulty Selector -->
+                <div class="flex justify-center gap-2">
+                    <button id="diff-easy" onclick="setDifficulty('easy')" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold border-2 border-emerald-400 bg-emerald-500/80 text-white">ง่าย (Easy)</button>
+                    <button id="diff-normal" onclick="setDifficulty('normal')" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold border-2 border-transparent bg-slate-800/70 text-slate-200">ปกติ (Normal)</button>
+                    <button id="diff-hard" onclick="setDifficulty('hard')" class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold border-2 border-transparent bg-slate-800/70 text-slate-200">ยาก (Hard)</button>
+                </div>
+
+                <!-- Main Mode Buttons -->
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <button onclick="openModal('modal-story')" class="btn-3d rounded-2xl py-3 px-2 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-sm sm:text-base border-b-4 border-emerald-800">
+                        🗺️ STORY MODE
+                    </button>
+                    <button onclick="startGame('endless')" class="btn-3d rounded-2xl py-3 px-2 bg-gradient-to-b from-amber-400 to-orange-500 text-slate-900 font-extrabold text-sm sm:text-base border-b-4 border-orange-700">
+                        ♾️ ENDLESS RUN
+                    </button>
+                    <button onclick="startGame('challenge')" class="btn-3d rounded-2xl py-3 px-2 bg-gradient-to-b from-fuchsia-400 to-purple-600 text-white font-extrabold text-sm sm:text-base border-b-4 border-purple-800">
+                        🎯 WORD CHALLENGE
+                    </button>
+                </div>
+
+                <!-- Sub Buttons -->
+                <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                    <button onclick="openModal('modal-characters')" class="btn-3d glass-panel rounded-xl py-2 px-3 font-bold text-sm sm:text-base text-yellow-200">
+                        🏃 ตัวละคร (CHARACTER)
+                    </button>
+                    <button onclick="openModal('modal-collection')" class="btn-3d glass-panel rounded-xl py-2 px-3 font-bold text-sm sm:text-base text-cyan-200">
+                        📚 คลังคำกริยา (COLLECTION)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- IN-GAME HUD -->
+        <div id="screen-hud" class="hidden absolute inset-0 flex flex-col justify-between p-2 sm:p-4 pointer-events-none">
+            <!-- Top Row -->
+            <div class="w-full flex items-start justify-between gap-2">
+                <!-- Left Stats -->
+                <div class="glass-panel rounded-2xl px-3 py-1.5 flex flex-col gap-0.5 min-w-[110px] sm:min-w-[140px]">
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+                        <span class="text-amber-300">คะแนน</span>
+                        <span id="hud-score">0</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+                        <span class="text-sky-300">ระยะทาง</span>
+                        <span><span id="hud-dist">0</span> ม.</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-bold">
+                        <span class="text-yellow-300">🪙</span>
+                        <span id="hud-coins">0</span>
+                    </div>
+                </div>
+
+                <!-- Center Sentence Mission -->
+                <div class="flex-1 max-w-xl flex flex-col items-center">
+                    <div id="mission-box" class="glass-panel rounded-2xl px-3 sm:px-5 py-2 w-full text-center border-amber-300/60 shadow-lg">
+                        <div class="flex items-center justify-between text-[11px] sm:text-xs font-bold text-amber-200 mb-0.5">
+                            <span id="hud-mode-label">ENDLESS RUN</span>
+                            <span id="hud-mission-progress">สำเร็จ: 0</span>
+                        </div>
+                        <div id="hud-sentence" class="text-xl sm:text-3xl font-extrabold text-white thai-text tracking-wide">
+                            ครู <span class="inline-block min-w-[68px] px-3 py-0.5 mx-1 rounded-lg bg-amber-400/25 border-2 border-dashed border-amber-300 text-amber-200">_____</span> ผู้ให้ความรู้
+                        </div>
+                    </div>
+                    <!-- Active Powerups Badges -->
+                    <div id="hud-powerups" class="flex gap-1.5 mt-1.5"></div>
+                </div>
+
+                <!-- Right Controls (Pause & Shield) -->
+                <div class="flex flex-col items-end gap-1.5">
+                    <button onclick="togglePause()" class="interactive glass-panel btn-3d rounded-xl w-10 h-10 flex items-center justify-center text-lg font-bold">
+                        ⏸️
+                    </button>
+                    <div id="hud-lives" class="flex gap-1 text-base sm:text-lg">
+                        ❤️❤️❤️
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Touch Controls (Visible on mobile/tablet or small screens, optional on PC) -->
+            <div class="w-full flex items-end justify-between px-1 pb-1 sm:px-4 sm:pb-2">
+                <div class="flex gap-2 interactive">
+                    <button ontouchstart="handleTouchBtn('left', event)" onclick="moveLane(-1)" class="glass-panel active:bg-white/30 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-2xl font-bold">⬅️</button>
+                    <button ontouchstart="handleTouchBtn('right', event)" onclick="moveLane(1)" class="glass-panel active:bg-white/30 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-2xl font-bold">➡️</button>
+                </div>
+                <div class="flex gap-2 interactive">
+                    <button ontouchstart="handleTouchBtn('down', event)" onclick="doSlide()" class="glass-panel active:bg-white/30 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-2xl font-bold">⬇️</button>
+                    <button ontouchstart="handleTouchBtn('up', event)" onclick="doJump()" class="glass-panel active:bg-white/30 rounded-2xl w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center text-2xl font-bold">⬆️</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAUSE OVERLAY -->
+        <div id="screen-pause" class="hidden interactive absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+            <div class="glass-panel rounded-3xl p-6 w-full max-w-sm text-center flex flex-col gap-3 animate-pop">
+                <h2 class="text-2xl font-extrabold text-amber-300">หยุดเกมชั่วคราว</h2>
+                <button onclick="togglePause()" class="btn-3d rounded-2xl py-3 bg-emerald-500 font-bold text-lg">▶️ เล่นต่อ (Resume)</button>
+                <button onclick="restartCurrentGame()" class="btn-3d rounded-2xl py-3 bg-amber-500 text-slate-900 font-bold text-lg">🔄 เริ่มใหม่ (Restart)</button>
+                <button onclick="openModal('modal-settings')" class="btn-3d rounded-2xl py-3 bg-slate-700 font-bold text-lg">🔊 ตั้งค่าเสียง</button>
+                <button onclick="returnToMenu()" class="btn-3d rounded-2xl py-3 bg-rose-600 font-bold text-lg">🏠 กลับหน้าเมนูหลัก</button>
+            </div>
+        </div>
+
+        <!-- GAME OVER / VICTORY OVERLAY -->
+        <div id="screen-gameover" class="hidden interactive absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+            <div class="glass-panel rounded-3xl p-5 sm:p-6 w-full max-w-md text-center flex flex-col gap-3 animate-pop">
+                <div id="go-stars" class="text-3xl sm:text-4xl tracking-widest">⭐⭐⭐</div>
+                <h2 id="go-title" class="text-2xl sm:text-3xl font-extrabold text-amber-300">จบการวิ่ง!</h2>
+                <p id="go-subtitle" class="text-sm text-slate-200 thai-text">เก่งมาก! ฝึกเก็บคำกริยาให้ครบเพื่อเป็นเจ้าแห่งภาษา</p>
+
+                <div class="grid grid-cols-2 gap-2 text-sm bg-slate-900/60 rounded-2xl p-3">
+                    <div class="text-slate-300 text-left">คะแนนรวม</div>
+                    <div id="go-score" class="font-extrabold text-amber-300 text-right">0</div>
+                    <div class="text-slate-300 text-left">ระยะทาง</div>
+                    <div id="go-dist" class="font-extrabold text-sky-300 text-right">0 ม.</div>
+                    <div class="text-slate-300 text-left">เหรียญที่ได้</div>
+                    <div id="go-coins" class="font-extrabold text-yellow-300 text-right">0</div>
+                    <div class="text-slate-300 text-left">ภารกิจสำเร็จ</div>
+                    <div id="go-missions" class="font-extrabold text-emerald-300 text-right">0</div>
+                    <div class="text-slate-300 text-left">EXP ที่ได้รับ</div>
+                    <div id="go-exp" class="font-extrabold text-cyan-300 text-right">+0</div>
+                </div>
+
+                <div class="bg-slate-900/50 rounded-xl p-2.5">
+                    <div class="text-xs font-bold text-slate-300 mb-1">คำกริยาที่เรียนรู้ในรอบนี้:</div>
+                    <div id="go-words" class="flex flex-wrap justify-center gap-1.5 text-sm font-bold"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 mt-1">
+                    <button onclick="restartCurrentGame()" class="btn-3d rounded-2xl py-2.5 bg-emerald-500 font-extrabold text-base">🔄 เล่นอีกครั้ง</button>
+                    <button onclick="returnToMenu()" class="btn-3d rounded-2xl py-2.5 bg-slate-700 font-extrabold text-base">🏠 หน้าเมนู</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODALS -->
+        <!-- Story Mode World Select -->
+        <div id="modal-story" class="hidden interactive fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+            <div class="glass-panel rounded-3xl p-4 sm:p-5 w-full max-w-2xl flex flex-col gap-3 animate-pop">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-emerald-300">🗺️ เลือกอาณาจักร (STORY MODE)</h2>
+                    <button onclick="closeModals()" class="rounded-xl px-3 py-1 bg-slate-700 font-bold">✕</button>
+                </div>
+                <div id="world-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+        </div>
+
+        <!-- Characters Modal -->
+        <div id="modal-characters" class="hidden interactive fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+            <div class="glass-panel rounded-3xl p-4 sm:p-5 w-full max-w-2xl flex flex-col gap-3 animate-pop">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-yellow-300">🏃 เลือกนักวิ่ง (เหรียญ: <span id="char-coins">0</span>)</h2>
+                    <button onclick="closeModals()" class="rounded-xl px-3 py-1 bg-slate-700 font-bold">✕</button>
+                </div>
+                <div id="character-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </div>
+        </div>
+
+        <!-- Collection Modal -->
+        <div id="modal-collection" class="hidden interactive fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+            <div class="glass-panel rounded-3xl p-4 sm:p-5 w-full max-w-2xl flex flex-col gap-3 animate-pop">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-cyan-300">📚 คลังคำกริยาต้องเติมเต็ม (วิกรรถกริยา)</h2>
+                    <button onclick="closeModals()" class="rounded-xl px-3 py-1 bg-slate-700 font-bold">✕</button>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-200 thai-text">คำกริยาทั้ง 5 คำนี้ต้องมีข้อความตามมาช่วยเติมความหมายให้ประโยคสมบูรณ์:</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm thai-text">
+                    <div class="bg-slate-800/80 rounded-xl p-2.5 border-l-4 border-emerald-400">
+                        <span class="font-extrabold text-emerald-300 text-base">คือ</span> — ใช้บอกความหมายหรือนิยาม<br>
+                        <span class="text-slate-300 text-xs">ตัวอย่าง: ครู <b>คือ</b> ผู้ให้ความรู้</span>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-xl p-2.5 border-l-4 border-sky-400">
+                        <span class="font-extrabold text-sky-300 text-base">เป็น</span> — ใช้บอกฐานะ อาชีพ หรือลักษณะ<br>
+                        <span class="text-slate-300 text-xs">ตัวอย่าง: น้อง <b>เป็น</b> นักเรียน</span>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-xl p-2.5 border-l-4 border-pink-400">
+                        <span class="font-extrabold text-pink-300 text-base">เหมือน</span> — ใช้เปรียบเทียบสิ่งที่เหมือนกัน<br>
+                        <span class="text-slate-300 text-xs">ตัวอย่าง: เด็กคนนี้ <b>เหมือน</b> แม่</span>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-xl p-2.5 border-l-4 border-amber-400">
+                        <span class="font-extrabold text-amber-300 text-base">คล้าย</span> — ใช้เปรียบเทียบสิ่งที่ใกล้เคียงกัน<br>
+                        <span class="text-slate-300 text-xs">ตัวอย่าง: แมวตัวนี้ <b>คล้าย</b> เสือ</span>
+                    </div>
+                    <div class="bg-slate-800/80 rounded-xl p-2.5 border-l-4 border-purple-400 sm:col-span-2">
+                        <span class="font-extrabold text-purple-300 text-base">เท่า</span> — ใช้เปรียบเทียบขนาด ปริมาณ หรือความยาวที่เสมอกัน<br>
+                        <span class="text-slate-300 text-xs">ตัวอย่าง: โต๊ะตัวนี้ยาว <b>เท่า</b> โต๊ะอีกตัว</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="modal-settings" class="hidden interactive fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+            <div class="glass-panel rounded-3xl p-5 w-full max-w-sm flex flex-col gap-4 animate-pop">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-extrabold text-white">⚙️ ตั้งค่าเสียง</h2>
+                    <button onclick="closeModals()" class="rounded-xl px-3 py-1 bg-slate-700 font-bold">✕</button>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="font-bold">เปิด/ปิดเสียงเอฟเฟกต์</span>
+                    <button id="btn-sound-toggle" onclick="toggleSound()" class="px-4 py-1.5 rounded-xl bg-emerald-500 font-bold">เปิด</button>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-sm font-bold text-slate-300">ระดับเสียง: <span id="vol-label">70%</span></label>
+                    <input id="vol-slider" type="range" min="0" max="100" value="70" oninput="setVolume(this.value)" class="w-full accent-amber-400">
+                </div>
+                <p class="text-[11px] text-slate-400 text-center">เกมนี้ไม่มีเสียงอ่านคำศัพท์หรือเสียงพูด มีเฉพาะเสียงเอฟเฟกต์ในเกมเท่านั้น</p>
+            </div>
+        </div>
+
+        <!-- How to play Modal -->
+        <div id="modal-howto" class="hidden interactive fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 z-50">
+            <div class="glass-panel rounded-3xl p-5 w-full max-w-md flex flex-col gap-3 animate-pop text-sm thai-text">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-extrabold text-sky-300">❓ วิธีเล่น</h2>
+                    <button onclick="closeModals()" class="rounded-xl px-3 py-1 bg-slate-700 font-bold">✕</button>
+                </div>
+                <div class="space-y-1.5 text-slate-200">
+                    <p>1. ดูภารกิจประโยคที่ด้านบนหน้าจอ เช่น <b>"ครู _____ ผู้ให้ความรู้"</b></p>
+                    <p>2. วิ่งเปลี่ยนเลน <b>(ซ้าย/ขวา)</b> เพื่อเก็บ <b>ลูกแก้วคำกริยา</b> ที่ถูกต้อง (<b>คือ, เป็น, เหมือน, คล้าย, เท่า</b>)</p>
+                    <p>3. <b>กระโดด (ขึ้น / Spacebar)</b> ข้ามสิ่งกีดขวางเตี้ย และ <b>สไลด์ (ลง)</b> ลอดสิ่งกีดขวางสูง</p>
+                    <p>4. มือถือ/แท็บเล็ตสามารถ <b>ปัดหน้าจอ (Swipe)</b> หรือกดปุ่มลูกศรด้านล่างได้</p>
+                    <p>5. เก็บเหรียญทองและไอเทมพิเศษ (แม่เหล็ก, โล่, กระโดดสูง, วิ่งเร็ว) เพื่อทำคะแนนสูงสุด!</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /* =====================================================================
+         * 1. DATA & LEARNING CONTENT (Strictly 5 Verbs: คือ, เป็น, เหมือน, คล้าย, เท่า)
+         * ===================================================================== */
+        const TARGET_VERBS = ['คือ', 'เป็น', 'เหมือน', 'คล้าย', 'เท่า'];
+        const VERB_COLORS = {
+            'คือ': '#10b981',
+            'เป็น': '#0ea5e9',
+            'เหมือน': '#ec4899',
+            'คล้าย': '#f59e0b',
+            'เท่า': '#a855f7'
+        };
+
+        const WORLDS = [
+            {
+                id: 0, verb: 'คือ', name: 'อาณาจักรคำว่า คือ', theme: 'เมืองแห่งความรู้',
+                sky: 0x38bdf8, fog: 0x7dd3fc, ground: 0x475569, accent: 0x10b981,
+                sentences: [
+                    ['ครู', 'ผู้ให้ความรู้'],
+                    ['บ้าน', 'ที่อยู่อาศัย'],
+                    ['หนังสือ', 'เพื่อนที่ดีที่สุด'],
+                    ['น้ำ', 'สิ่งจำเป็นต่อชีวิต'],
+                    ['ดวงอาทิตย์', 'แหล่งพลังงานแสง'],
+                    ['โรงเรียน', 'สถานที่เรียนรู้'],
+                    ['ห้องสมุด', 'แหล่งค้นคว้าข้อมูล'],
+                    ['พจนานุกรม', 'หนังสือรวบรวมคำศัพท์'],
+                    ['แม่น้ำ', 'สายน้ำที่หล่อเลี้ยงชีวิต'],
+                    ['อากาศ', 'สิ่งที่เราใช้หายใจ'],
+                    ['แผนที่', 'เครื่องมือบอกตำแหน่ง'],
+                    ['นาฬิกา', 'เครื่องมือบอกเวลา'],
+                    ['ร่ม', 'อุปกรณ์กันแดดกันฝน'],
+                    ['หมวกกันน็อก', 'อุปกรณ์ป้องกันศีรษะ'],
+                    ['เข็มทิศ', 'เครื่องมือบอกทิศทาง'],
+                    ['หัวใจ', 'อวัยวะที่สูบฉีดเลือด'],
+                    ['สมอง', 'ศูนย์กลางการคิด'],
+                    ['กฎหมาย', 'กติกาของสังคม'],
+                    ['มิตรภาพ', 'ความสัมพันธ์ที่ดีต่อกัน'],
+                    ['ความขยัน', 'กุญแจสู่ความสำเร็จ']
+                ]
+            },
+            {
+                id: 1, verb: 'เป็น', name: 'อาณาจักรคำว่า เป็น', theme: 'เมืองแฟนตาซี',
+                sky: 0x818cf8, fog: 0xa5b4fc, ground: 0x334155, accent: 0x0ea5e9,
+                sentences: [
+                    ['น้อง', 'นักเรียน'],
+                    ['พ่อของฉัน', 'คุณหมอ'],
+                    ['พี่ชาย', 'นักกีฬา'],
+                    ['สมชาย', 'หัวหน้าห้อง'],
+                    ['ฉัน', 'คนไทย'],
+                    ['แม่ของฉัน', 'คุณครู'],
+                    ['คุณตา', 'ชาวนา'],
+                    ['พี่สาว', 'พยาบาล'],
+                    ['น้าชาย', 'ตำรวจ'],
+                    ['เพื่อนของฉัน', 'จิตอาสา'],
+                    ['มานี', 'นักวาดรูป'],
+                    ['ปิติ', 'นักดนตรี'],
+                    ['ชูใจ', 'นักร้องเสียงดี'],
+                    ['เขา', 'ตัวแทนโรงเรียน'],
+                    ['เธอ', 'เด็กดีของพ่อแม่'],
+                    ['สิงโต', 'เจ้าป่า'],
+                    ['สุนัข', 'เพื่อนที่ซื่อสัตย์'],
+                    ['ผึ้ง', 'แมลงที่ขยัน'],
+                    ['กรุงเทพมหานคร', 'เมืองหลวงของไทย'],
+                    ['วันอาทิตย์', 'วันหยุดพักผ่อน']
+                ]
+            },
+            {
+                id: 2, verb: 'เหมือน', name: 'อาณาจักรคำว่า เหมือน', theme: 'ป่ามหัศจรรย์',
+                sky: 0x34d399, fog: 0x6ee7b7, ground: 0x3f6212, accent: 0xec4899,
+                sentences: [
+                    ['เด็กคนนี้', 'แม่'],
+                    ['ตุ๊กตาตัวนี้', 'ของจริง'],
+                    ['เสียงนก', 'เสียงดนตรี'],
+                    ['ท้องฟ้ายามเช้า', 'ภาพวาด'],
+                    ['ลูกหมาตัวนี้', 'หมีน้อย'],
+                    ['น้องชาย', 'พ่อมาก'],
+                    ['กระเป๋าสองใบนี้', 'กันทุกอย่าง'],
+                    ['ลายมือของเขา', 'ตัวพิมพ์'],
+                    ['น้ำใส', 'กระจก'],
+                    ['ดวงตาของเธอ', 'ดวงดาว'],
+                    ['ผ้าผืนนี้', 'ไหมแท้'],
+                    ['ความเงียบในห้อง', 'ไม่มีใครอยู่'],
+                    ['ขนแกะ', 'ปุยฝ้าย'],
+                    ['เสียงลมพัด', 'เสียงกระซิบ'],
+                    ['รอยยิ้มของแม่', 'แสงแดดอุ่น'],
+                    ['รสชาติขนมนี้', 'ร้านดัง'],
+                    ['บ้านหลังนี้', 'ปราสาทในนิทาน'],
+                    ['ดอกไม้พลาสติก', 'ดอกไม้สด'],
+                    ['รองเท้าคู่นี้', 'ของเพื่อนฉัน'],
+                    ['ชุดนักเรียนใหม่', 'ชุดของพี่']
+                ]
+            },
+            {
+                id: 3, verb: 'คล้าย', name: 'อาณาจักรคำว่า คล้าย', theme: 'เมืองของเล่น',
+                sky: 0xfbbf24, fog: 0xfde68a, ground: 0x44403c, accent: 0xf59e0b,
+                sentences: [
+                    ['แมวตัวนี้', 'เสือ'],
+                    ['ก้อนเมฆ', 'สำลี'],
+                    ['ใบไม้นี้', 'รูปหัวใจ'],
+                    ['หน้าตาของเขา', 'พี่ชาย'],
+                    ['โคมไฟนี้', 'พระจันทร์'],
+                    ['เสียงของเธอ', 'นักร้อง'],
+                    ['หินก้อนนี้', 'รูปช้าง'],
+                    ['ดอกไม้นี้', 'ผีเสื้อ'],
+                    ['กลิ่นสบู่', 'กลิ่นดอกมะลิ'],
+                    ['สีเสื้อของเขา', 'สีน้ำทะเล'],
+                    ['ลูกฟุตบอล', 'ลูกโลก'],
+                    ['หมวกใบนี้', 'หมวกนักบิน'],
+                    ['ทางเดินนี้', 'เขาวงกต'],
+                    ['ขนมชิ้นนี้', 'รูปดาว'],
+                    ['กระรอกตัวนี้', 'หนู'],
+                    ['มะนาวลูกนี้', 'ส้มเขียวหวาน'],
+                    ['เสียงฟ้าร้อง', 'เสียงกลอง'],
+                    ['เงาต้นไม้', 'รูปยักษ์'],
+                    ['ทรงผมของน้อง', 'ทรงผมตุ๊กตา'],
+                    ['ลายผ้าผืนนี้', 'ลายม้าลาย']
+                ]
+            },
+            {
+                id: 4, verb: 'เท่า', name: 'อาณาจักรคำว่า เท่า', theme: 'เมืองแห่งตัวเลข',
+                sky: 0xc084fc, fog: 0xe9d5ff, ground: 0x3b0764, accent: 0xa855f7,
+                sentences: [
+                    ['ไม้บรรทัดเล่มนี้ยาว', 'ดินสอ'],
+                    ['โต๊ะตัวนี้สูง', 'โต๊ะอีกตัว'],
+                    ['กระเป๋าใบนี้หนัก', 'หนังสือสามเล่ม'],
+                    ['แก้วน้ำใบนี้จุ', 'ขวดน้ำใบเล็ก'],
+                    ['ระยะทางวันนี้ไกล', 'เมื่อวาน'],
+                    ['ฉันมีอายุ', 'เพื่อนร่วมห้อง'],
+                    ['เชือกเส้นนี้ยาว', 'เชือกสีแดง'],
+                    ['น้องสูง', 'พี่แล้ว'],
+                    ['คะแนนสอบของเขา', 'ฉัน'],
+                    ['กล่องสองใบนี้ใหญ่', 'กัน'],
+                    ['จำนวนส้ม', 'จำนวนแอปเปิล'],
+                    ['เวลาเรียนวันนี้', 'เมื่อวาน'],
+                    ['น้ำหนักตัวของฉัน', 'น้องชาย'],
+                    ['ความกว้างของห้อง', 'ความยาว'],
+                    ['ราคาปากกา', 'ราคาดินสอ'],
+                    ['จานใบนี้กว้าง', 'ถาดขนม'],
+                    ['ความเร็วรถคันนี้', 'รถไฟ'],
+                    ['ปริมาณน้ำในถัง', 'โอ่งใบเล็ก'],
+                    ['ความยาวก้าวเดิน', 'หนึ่งเมตร'],
+                    ['ขนาดรองเท้าของฉัน', 'เพื่อน']
+                ]
+            }
+        ];
+
+        const CHARACTERS = [
+            {
+                id: 'minnie',
+                name: 'น้องมินนี่',
+                cost: 0,
+                perk: 'สดใส ร่าเริง • สมดุลทุกด้าน',
+                hairColor: '#1e293b',
+                skinColor: '#ffe0bd',
+                shirtColor: '#f472b6', // ชมพู
+                pantsColor: '#38bdf8',
+                shoeColor: '#ffffff',
+                accentColor: '#fde047', // กิ๊บดาว
+                style: 'bob_star',
+                bagColor: null
+            },
+            {
+                id: 'tonkla',
+                name: 'น้องต้นกล้า',
+                cost: 150,
+                perk: 'กระตือรือร้น • โล่เริ่มต้น +1',
+                hairColor: '#1e293b',
+                skinColor: '#ffd7aa',
+                shirtColor: '#38bdf8', // ฮู้ดฟ้า
+                pantsColor: '#334155', // กางเกงขายาว
+                shoeColor: '#facc15', // รองเท้าเหลือง
+                accentColor: '#0284c7',
+                style: 'short_hoodie',
+                bagColor: '#fb923c' // กระเป๋าเป้
+            },
+            {
+                id: 'pudding',
+                name: 'น้องพุดดิ้ง',
+                cost: 300,
+                perk: 'ขี้เล่น น่ารัก • ดูดเหรียญกว้างขึ้น',
+                hairColor: '#3f2e21',
+                skinColor: '#ffe4c4',
+                shirtColor: '#facc15', // เหลือง
+                pantsColor: '#4ade80', // เขียว
+                shoeColor: '#f472b6', // รองเท้าชมพู
+                accentColor: '#4ade80',
+                style: 'twintails',
+                bagColor: '#f9a8d4' // กระเป๋ารูปสัตว์
+            },
+            {
+                id: 'q',
+                name: 'น้องคิว',
+                cost: 500,
+                perk: 'มั่นใจ ท้าทาย • เหรียญ x2 ตลอดกาล',
+                hairColor: '#312e81',
+                skinColor: '#ffe0bd',
+                shirtColor: '#a855f7', // แจ็กเก็ตม่วง
+                pantsColor: '#1e293b', // ขาสั้นสีเข้ม
+                shoeColor: '#fb923c', // รองเท้าส้ม
+                accentColor: '#7e22ce', // หมวกแก๊ป
+                style: 'wavy_cap',
+                bagColor: null
+            }
+        ];
+
+        /* =====================================================================
+         * 2. SAVE SYSTEM (LocalStorage)
+         * ===================================================================== */
+        const SAVE_KEY = 'vikitr_save_v1';
+        let saveData = {
+            highScore: 0,
+            highDist: 0,
+            coins: 0,
+            exp: 0,
+            level: 1,
+            unlockedChars: ['minnie'],
+            selectedChar: 'minnie',
+            completedWorlds: [],
+            soundOn: true,
+            volume: 0.7
+        };
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem(SAVE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    saveData = { ...saveData, ...parsed };
+                }
+            } catch (e) { console.warn('Load save error', e); }
+            updateMenuStats();
+        }
+        function persistSave() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+            } catch (e) { console.warn('Save error', e); }
+        }
+
+        /* =====================================================================
+         * 3. AUDIO SYSTEM (Tone.js SFX only - NO speech)
+         * ===================================================================== */
+        let audioReady = false;
+        let synthSFX = null;
+
+        async function initAudio() {
+            if (audioReady) return;
+            try {
+                await Tone.start();
+                synthSFX = new Tone.PolySynth(Tone.Synth).toDestination();
+                updateToneVolume();
+                audioReady = true;
+            } catch (e) {}
+        }
+
+        function updateToneVolume() {
+            if (!synthSFX) return;
+            const db = saveData.soundOn ? (saveData.volume * 30 - 30) : -Infinity;
+            Tone.Destination.volume.value = db;
+        }
+
+        function playSFX(type) {
+            if (!saveData.soundOn || !audioReady || !synthSFX) return;
+            try {
+                const now = Tone.now();
+                if (type === 'coin') synthSFX.triggerAttackRelease('E6', '32n', now);
+                else if (type === 'jump') synthSFX.triggerAttackRelease(['C4', 'G4'], '16n', now);
+                else if (type === 'slide') synthSFX.triggerAttackRelease('G3', '16n', now);
+                else if (type === 'verb_ok') {
+                    synthSFX.triggerAttackRelease('C5', '16n', now);
+                    synthSFX.triggerAttackRelease('E5', '16n', now + 0.08);
+                    synthSFX.triggerAttackRelease('G5', '8n', now + 0.16);
+                } else if (type === 'verb_wrong') {
+                    synthSFX.triggerAttackRelease('A3', '8n', now);
+                } else if (type === 'hit') {
+                    synthSFX.triggerAttackRelease(['C3', 'C#3'], '8n', now);
+                } else if (type === 'powerup') {
+                    synthSFX.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '16n', now);
+                }
+            } catch (e) {}
+        }
+
+        /* =====================================================================
+         * 4. THREE.JS 3D ENGINE SETUP
+         * ===================================================================== */
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x38bdf8);
+        scene.fog = new THREE.Fog(0x7dd3fc, 22, 95);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 140);
+        camera.position.set(0, 5.5, 9.5);
+        camera.lookAt(0, 2, -6);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.95);
+        scene.add(hemiLight);
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        dirLight.position.set(12, 24, 10);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // Track & Environment
+        const LANE_WIDTH = 3.2;
+        const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
+        const envGroup = new THREE.Group();
+        scene.add(envGroup);
+
+        const groundGeo = new THREE.PlaneGeometry(14, 180);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.z = -70;
+        ground.receiveShadow = true;
+        envGroup.add(ground);
+
+        // Side grass / sidewalks
+        const sideGeo = new THREE.PlaneGeometry(60, 180);
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.9 });
+        const leftSide = new THREE.Mesh(sideGeo, sideMat);
+        leftSide.rotation.x = -Math.PI / 2;
+        leftSide.position.set(-37, -0.05, -70);
+        envGroup.add(leftSide);
+        const rightSide = new THREE.Mesh(sideGeo, sideMat);
+        rightSide.rotation.x = -Math.PI / 2;
+        rightSide.position.set(37, -0.05, -70);
+        envGroup.add(rightSide);
+
+        // Lane dividers
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+        for (let l = -1; l <= 1; l += 2) {
+            const line = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 180), lineMat);
+            line.rotation.x = -Math.PI / 2;
+            line.position.set(l * (LANE_WIDTH / 2), 0.02, -70);
+            envGroup.add(line);
+        }
+
+        // Scenery props (Buildings, Trees, Lamps)
+        const sceneryProps = [];
+        function createScenery() {
+            sceneryProps.forEach(p => scene.remove(p));
+            sceneryProps.length = 0;
+            for (let i = 0; i < 18; i++) {
+                const z = -i * 10;
+                for (let side of [-1, 1]) {
+                    const group = new THREE.Group();
+                    if (i % 2 === 0) {
+                        // Cartoon Building
+                        const h = 4 + Math.random() * 8;
+                        const bColor = [0xf43f5e, 0x3b82f6, 0xf59e0b, 0x8b5cf6, 0x14b8a6][Math.floor(Math.random() * 5)];
+                        const b = new THREE.Mesh(new THREE.BoxGeometry(4, h, 4), new THREE.MeshStandardMaterial({ color: bColor }));
+                        b.position.y = h / 2;
+                        group.add(b);
+                        const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.5, 4.4), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                        roof.position.y = h + 0.25;
+                        group.add(roof);
+                    } else {
+                        // Tree
+                        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                        trunk.position.y = 1;
+                        group.add(trunk);
+                        const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                        leaves.position.y = 3;
+                        group.add(leaves);
+                    }
+                    group.position.set(side * (9.5 + Math.random() * 3), 0, z);
+                    scene.add(group);
+                    sceneryProps.push(group);
+                }
+            }
+        }
+        createScenery();
+
+        /* =====================================================================
+         * 5. 2D CUTE CARTOON / CHIBI CHARACTER SPRITE SYSTEM
+         * ===================================================================== */
+        const player = new THREE.Group();
+        let charSprite = null;
+        let charShadow = null;
+        let charCanvas = document.createElement('canvas');
+        charCanvas.width = 256;
+        charCanvas.height = 256;
+        let charCtx = charCanvas.getContext('2d');
+        let charTexture = new THREE.CanvasTexture(charCanvas);
+        charTexture.needsUpdate = true;
+
+        let currentAnimState = 'idle'; // idle, run, jump, fall, slide, hit, victory, defeat
+        let animTime = 0;
+
+        // Helper to generate SVG preview for character select modal
+        function getCharacterPreviewSVG(charId) {
+            const c = CHARACTERS.find(x => x.id === charId) || CHARACTERS[0];
+            return `
+            <svg viewBox="0 0 120 120" class="w-20 h-20 mx-auto drop-shadow-md">
+                <!-- Hair Back -->
+                ${c.style === 'twintails' ? `<circle cx="32" cy="52" r="14" fill="${c.hairColor}" stroke="#1e293b" stroke-width="3"/><circle cx="88" cy="52" r="14" fill="${c.hairColor}" stroke="#1e293b" stroke-width="3"/>` : ''}
+                ${c.style === 'bob_star' ? `<rect x="30" y="28" width="60" height="44" rx="22" fill="${c.hairColor}" stroke="#1e293b" stroke-width="3"/>` : ''}
+                <!-- Body -->
+                <rect x="44" y="68" width="32" height="28" rx="10" fill="${c.shirtColor}" stroke="#1e293b" stroke-width="3"/>
+                <!-- Head -->
+                <circle cx="60" cy="46" r="26" fill="${c.skinColor}" stroke="#1e293b" stroke-width="3"/>
+                <!-- Hair Front -->
+                <path d="M35 44 C35 20, 85 20, 85 44 C78 36, 42 36, 35 44 Z" fill="${c.hairColor}" stroke="#1e293b" stroke-width="2.5"/>
+                ${c.style === 'wavy_cap' ? `<path d="M32 34 C32 16, 88 16, 88 34 Z" fill="${c.accentColor}" stroke="#1e293b" stroke-width="3"/><rect x="52" y="28" width="40" height="7" rx="3.5" fill="${c.accentColor}" stroke="#1e293b" stroke-width="2.5"/>` : ''}
+                ${c.style === 'bob_star' ? `<polygon points="78,24 81,30 88,31 83,35 84,42 78,38 72,42 73,35 68,31 75,30" fill="${c.accentColor}" stroke="#1e293b" stroke-width="1.5"/>` : ''}
+                <!-- Eyes -->
+                <circle cx="50" cy="48" r="4.5" fill="#1e293b"/>
+                <circle cx="70" cy="48" r="4.5" fill="#1e293b"/>
+                <circle cx="48.5" cy="46.5" r="1.5" fill="#ffffff"/>
+                <circle cx="68.5" cy="46.5" r="1.5" fill="#ffffff"/>
+                <!-- Blush & Smile -->
+                <ellipse cx="42" cy="54" rx="4" ry="2.2" fill="#fca5a5" opacity="0.8"/>
+                <ellipse cx="78" cy="54" rx="4" ry="2.2" fill="#fca5a5" opacity="0.8"/>
+                <path d="M55 56 Q60 61 65 56" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Legs -->
+                <rect x="48" y="94" width="10" height="14" rx="4" fill="${c.pantsColor}" stroke="#1e293b" stroke-width="2.5"/>
+                <rect x="62" y="94" width="10" height="14" rx="4" fill="${c.pantsColor}" stroke="#1e293b" stroke-width="2.5"/>
+                <!-- Shoes -->
+                <ellipse cx="53" cy="109" rx="7" ry="4.5" fill="${c.shoeColor}" stroke="#1e293b" stroke-width="2.5"/>
+                <ellipse cx="67" cy="109" rx="7" ry="4.5" fill="${c.shoeColor}" stroke="#1e293b" stroke-width="2.5"/>
+            </svg>`;
+        }
+
+        // Draw animated 2D Chibi frame onto canvas
+        function drawChibiFrame(charId, state, t) {
+            const c = CHARACTERS.find(x => x.id === charId) || CHARACTERS[0];
+            const ctx = charCtx;
+            ctx.clearRect(0, 0, 256, 256);
+
+            ctx.save();
+            ctx.translate(128, 228); // Bottom center anchor
+
+            // Animation parameters
+            let bobY = 0;
+            let tilt = 0;
+            let scaleX = 1, scaleY = 1;
+            let lLegRot = 0, rLegRot = 0;
+            let lArmRot = 0, rArmRot = 0;
+            let blink = (Math.sin(t * 2.2) > 0.96);
+            let mouthType = 'smile'; // smile, open, worried, flat
+
+            if (state === 'idle') {
+                bobY = Math.sin(t * 3.5) * 4;
+                tilt = Math.sin(t * 1.8) * 0.04;
+            } else if (state === 'run') {
+                const cycle = t * 14;
+                bobY = -Math.abs(Math.sin(cycle)) * 12;
+                lLegRot = Math.sin(cycle) * 0.65;
+                rLegRot = -Math.sin(cycle) * 0.65;
+                lArmRot = -Math.sin(cycle) * 0.7;
+                rArmRot = Math.sin(cycle) * 0.7;
+                tilt = Math.sin(cycle) * 0.05;
+            } else if (state === 'jump') {
+                bobY = -18;
+                lLegRot = -0.35;
+                rLegRot = 0.45;
+                lArmRot = -2.2;
+                rArmRot = -2.2;
+                mouthType = 'open';
+            } else if (state === 'fall') {
+                lLegRot = 0.25;
+                rLegRot = -0.25;
+                lArmRot = -1.6;
+                rArmRot = -1.6;
+                tilt = 0.12;
+                mouthType = 'worried';
+            } else if (state === 'slide') {
+                scaleY = 0.62;
+                scaleX = 1.18;
+                bobY = 10;
+                tilt = -0.28;
+                lLegRot = 0.8;
+                rLegRot = 0.4;
+                mouthType = 'open';
+            } else if (state === 'hit') {
+                tilt = Math.sin(t * 35) * 0.2;
+                mouthType = 'worried';
+                blink = true;
+            } else if (state === 'victory') {
+                bobY = -Math.abs(Math.sin(t * 7)) * 22;
+                lArmRot = -2.6;
+                rArmRot = -2.6;
+                mouthType = 'open';
+            } else if (state === 'defeat') {
+                bobY = 8;
+                tilt = Math.sin(t * 3) * 0.06;
+                lArmRot = 0.3;
+                rArmRot = -0.3;
+                mouthType = 'flat';
+            }
+
+            ctx.translate(0, bobY);
+            ctx.rotate(tilt);
+            ctx.scale(scaleX, scaleY);
+
+            const outline = '#1e293b';
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            // 1. Backpack (behind body)
+            if (c.bagColor) {
+                ctx.fillStyle = c.bagColor;
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.roundRect(-48, -110, 96, 60, 20);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 2. Legs & Shoes
+            function drawLeg(offsetX, rot) {
+                ctx.save();
+                ctx.translate(offsetX, -44);
+                ctx.rotate(rot);
+                ctx.fillStyle = c.pantsColor;
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.roundRect(-13, 0, 26, 36, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Shoe
+                ctx.fillStyle = c.shoeColor;
+                ctx.beginPath();
+                ctx.ellipse(0, 38, 17, 11, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+            drawLeg(-18, lLegRot);
+            drawLeg(18, rLegRot);
+
+            // 3. Arms
+            function drawArm(offsetX, rot) {
+                ctx.save();
+                ctx.translate(offsetX, -98);
+                ctx.rotate(rot);
+                ctx.fillStyle = c.shirtColor;
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.roundRect(-11, 0, 22, 34, 10);
+                ctx.fill();
+                ctx.stroke();
+                // Hand
+                ctx.fillStyle = c.skinColor;
+                ctx.beginPath();
+                ctx.arc(0, 36, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+            drawArm(-38, lArmRot);
+            drawArm(38, rArmRot);
+
+            // 4. Torso / Shirt
+            ctx.fillStyle = c.shirtColor;
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.roundRect(-36, -108, 72, 68, 22);
+            ctx.fill();
+            ctx.stroke();
+
+            // Hoodie / Jacket detail
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, -104);
+            ctx.lineTo(0, -48);
+            ctx.stroke();
+
+            // 5. Hair Back (for bob / twintails)
+            ctx.fillStyle = c.hairColor;
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 6;
+            if (c.style === 'twintails') {
+                ctx.beginPath();
+                ctx.arc(-58, -148, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(58, -148, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (c.style === 'bob_star') {
+                ctx.beginPath();
+                ctx.roundRect(-62, -196, 124, 92, 42);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 6. Head (Big cute Chibi head)
+            ctx.fillStyle = c.skinColor;
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(0, -156, 52, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 7. Hair Front
+            ctx.fillStyle = c.hairColor;
+            ctx.beginPath();
+            ctx.arc(0, -162, 53, Math.PI, Math.PI * 2);
+            ctx.quadraticCurveTo(28, -172, 0, -162);
+            ctx.quadraticCurveTo(-28, -172, -53, -162);
+            ctx.fill();
+            ctx.stroke();
+
+            // Accessories (Cap / Star Clip)
+            if (c.style === 'wavy_cap') {
+                ctx.fillStyle = c.accentColor;
+                ctx.beginPath();
+                ctx.arc(0, -178, 52, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.roundRect(-12, -182, 74, 15, 7);
+                ctx.fill();
+                ctx.stroke();
+            } else if (c.style === 'bob_star') {
+                ctx.fillStyle = c.accentColor;
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(34, -184, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 8. Eyes & Face
+            if (blink) {
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(-26, -150); ctx.lineTo(-10, -150);
+                ctx.moveTo(10, -150); ctx.lineTo(26, -150);
+                ctx.stroke();
+            } else {
+                // Big sparkling Chibi eyes
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(-18, -150, 9.5, 0, Math.PI * 2);
+                ctx.arc(18, -150, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+                // Sparkles
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-21, -153, 3.5, 0, Math.PI * 2);
+                ctx.arc(15, -153, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Blush
+            ctx.fillStyle = 'rgba(248, 113, 113, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(-32, -138, 9, 5, 0, 0, Math.PI * 2);
+            ctx.ellipse(32, -138, 9, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mouth
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            if (mouthType === 'smile') {
+                ctx.arc(0, -136, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+            } else if (mouthType === 'open') {
+                ctx.fillStyle = '#f43f5e';
+                ctx.arc(0, -134, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (mouthType === 'worried') {
+                ctx.arc(0, -124, 9, 1.2 * Math.PI, 1.8 * Math.PI);
+                ctx.stroke();
+            } else {
+                ctx.moveTo(-8, -132);
+                ctx.lineTo(8, -132);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+            charTexture.needsUpdate = true;
+        }
+
+        function buildCharacter(charId) {
+            while (player.children.length > 0) player.remove(player.children[0]);
+
+            // 2D Chibi Sprite facing the camera
+            const spriteMat = new THREE.SpriteMaterial({ map: charTexture, transparent: true });
+            charSprite = new THREE.Sprite(spriteMat);
+            charSprite.scale.set(3.2, 3.2, 1);
+            charSprite.position.y = 1.6;
+            player.add(charSprite);
+
+            // Ground shadow
+            const shadowGeo = new THREE.CircleGeometry(1.0, 20);
+            const shadowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.35 });
+            charShadow = new THREE.Mesh(shadowGeo, shadowMat);
+            charShadow.rotation.x = -Math.PI / 2;
+            charShadow.position.y = 0.04;
+            player.add(charShadow);
+
+            // Shield Visual
+            shieldBubble = new THREE.Mesh(
+                new THREE.SphereGeometry(1.7, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.3, wireframe: true })
+            );
+            shieldBubble.position.y = 1.4;
+            shieldBubble.visible = false;
+            player.add(shieldBubble);
+
+            drawChibiFrame(charId, 'idle', 0);
+        }
+        buildCharacter(saveData.selectedChar);
+        scene.add(player);
+
+        /* =====================================================================
+         * 6. GAME STATE & VARIABLES
+         * ===================================================================== */
+        let gameState = 'menu'; // menu, playing, paused, gameover
+        let gameMode = 'endless'; // story, endless, challenge
+        let difficulty = 'easy';
+        let currentWorldIdx = 0;
+
+        let score = 0;
+        let distance = 0;
+        let runCoins = 0;
+        let lives = 3;
+        let missionsDone = 0;
+        let targetMissions = 5;
+        let currentSentence = null; // { before, after, verb }
+        let learnedWordsThisRun = new Set();
+
+        let laneIndex = 1; // 0, 1, 2
+        let targetX = 0;
+        let playerY = 0;
+        let velY = 0;
+        let isJumping = false;
+        let isSliding = false;
+        let slideTimer = 0;
+        let speed = 18;
+        let baseSpeed = 18;
+        let invulnTimer = 0;
+
+        // Powerups
+        let activePowerups = {
+            magnet: 0,
+            shield: false,
+            superJump: 0,
+            speedBoost: 0,
+            wordMagnet: 0
+        };
+
+        // Dynamic objects
+        let obstacles = [];
+        let coins = [];
+        let wordOrbs = [];
+        let powerups = [];
+        let particles = [];
+        let spawnTimer = 0;
+        let wordSpawnTimer = 0;
+        let cameraShake = 0;
+
+        /* =====================================================================
+         * 7. WORD ORB TEXTURE GENERATOR
+         * ===================================================================== */
+        const verbTextures = {};
+        function getVerbTexture(verb) {
+            if (verbTextures[verb]) return verbTextures[verb];
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = VERB_COLORS[verb] || '#10b981';
+            ctx.beginPath();
+            ctx.arc(128, 128, 118, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 104px Sarabun, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(verb, 128, 134);
+
+            const tex = new THREE.CanvasTexture(c);
+            verbTextures[verb] = tex;
+            return tex;
+        }
+
+        /* =====================================================================
+         * 8. MISSION & WORLD LOGIC
+         * ===================================================================== */
+        function applyWorldTheme(world) {
+            scene.background.setHex(world.sky);
+            scene.fog.color.setHex(world.fog);
+            groundMat.color.setHex(world.ground);
+        }
+
+        function pickNextSentence() {
+            let pool = [];
+            if (gameMode === 'story') {
+                const w = WORLDS[currentWorldIdx];
+                pool = w.sentences.map(s => ({ before: s[0], after: s[1], verb: w.verb }));
+            } else {
+                WORLDS.forEach(w => {
+                    w.sentences.forEach(s => {
+                        pool.push({ before: s[0], after: s[1], verb: w.verb });
+                    });
+                });
+            }
+            currentSentence = pool[Math.floor(Math.random() * pool.length)];
+            updateSentenceHUD(false);
+        }
+
+        function updateSentenceHUD(completed) {
+            const box = document.getElementById('hud-sentence');
+            if (!currentSentence) return;
+            const color = VERB_COLORS[currentSentence.verb];
+            if (completed) {
+                box.innerHTML = `${currentSentence.before} <span class="inline-block px-3.5 py-0.5 mx-1 rounded-lg text-white animate-pop" style="background:${color}">${currentSentence.verb}</span> ${currentSentence.after}`;
+            } else {
+                box.innerHTML = `${currentSentence.before} <span class="inline-block min-w-[68px] px-3 py-0.5 mx-1 rounded-lg bg-amber-400/25 border-2 border-dashed border-amber-300 text-amber-200">_____</span> ${currentSentence.after}`;
+            }
+            document.getElementById('hud-mission-progress').textContent = gameMode === 'story' ? `${missionsDone}/${targetMissions}` : `สำเร็จ: ${missionsDone}`;
+        }
+
+        function showToast(msg, bgClass = 'bg-emerald-500') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `${bgClass} text-white font-extrabold px-4 py-1.5 rounded-full shadow-xl text-sm sm:text-base animate-pop thai-text`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.remove(); }, 1800);
+        }
+
+        /* =====================================================================
+         * 9. SPAWNERS (Obstacles, Coins, Verb Orbs, Power-ups)
+         * ===================================================================== */
+        function clearEntities() {
+            [obstacles, coins, wordOrbs, powerups, particles].forEach(arr => {
+                arr.forEach(o => scene.remove(o.mesh));
+                arr.length = 0;
+            });
+        }
+
+        function spawnObstacleWave() {
+            const freeLane = Math.floor(Math.random() * 3);
+            const count = (difficulty === 'easy') ? 1 : (Math.random() > 0.45 ? 2 : 1);
+            const usedLanes = [0, 1, 2].filter(l => l !== freeLane);
+            for (let i = 0; i < count; i++) {
+                const lane = usedLanes[i];
+                const typeRoll = Math.random();
+                let mesh, type, height;
+
+                if (typeRoll < 0.35) {
+                    // Low crate / barrier (jumpable)
+                    type = 'low';
+                    height = 1.3;
+                    mesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.1, 1.3, 1.2),
+                        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 })
+                    );
+                    mesh.position.set(LANES[lane], 0.65, -90);
+                } else if (typeRoll < 0.65) {
+                    // High barrier (slide under)
+                    type = 'high';
+                    height = 3.2;
+                    mesh = new THREE.Group();
+                    const topBar = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.4, 1.5, 0.5),
+                        new THREE.MeshStandardMaterial({ color: 0xef4444 })
+                    );
+                    topBar.position.y = 2.6;
+                    mesh.add(topBar);
+                    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                    p1.position.set(-1.1, 1.6, 0);
+                    mesh.add(p1);
+                    const p2 = p1.clone();
+                    p2.position.x = 1.1;
+                    mesh.add(p2);
+                    mesh.position.set(LANES[lane], 0, -90);
+                } else {
+                    // Train / tall block
+                    type = 'tall';
+                    height = 3.8;
+                    mesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.3, 3.6, 5.5),
+                        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3 })
+                    );
+                    mesh.position.set(LANES[lane], 1.8, -92);
+                }
+                scene.add(mesh);
+                obstacles.push({ mesh, lane, type });
+            }
+
+            // Spawn a line of coins in the free lane
+            for (let c = 0; c < 4; c++) {
+                const coin = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 })
+                );
+                coin.rotation.x = Math.PI / 2;
+                coin.position.set(LANES[freeLane], 1.2, -85 - c * 2.4);
+                scene.add(coin);
+                coins.push({ mesh: coin, lane: freeLane });
+            }
+
+            // Chance to spawn Power-up
+            if (Math.random() < 0.22) {
+                const pTypes = ['magnet', 'shield', 'superJump', 'speedBoost', 'wordMagnet'];
+                const pType = pTypes[Math.floor(Math.random() * pTypes.length)];
+                const pColors = { magnet: 0xef4444, shield: 0x38bdf8, superJump: 0x22c55e, speedBoost: 0xf97316, wordMagnet: 0xa855f7 };
+                const pMesh = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.6, 0),
+                    new THREE.MeshStandardMaterial({ color: pColors[pType], emissive: pColors[pType], emissiveIntensity: 0.35 })
+                );
+                pMesh.position.set(LANES[freeLane], 1.6, -98);
+                scene.add(pMesh);
+                powerups.push({ mesh: pMesh, type: pType });
+            }
+        }
+
+        function spawnVerbOrb() {
+            if (!currentSentence) return;
+            const correctLane = Math.floor(Math.random() * 3);
+            const laneChoices = [0, 1, 2];
+
+            // Spawn correct verb + 1 decoy in another lane
+            const decoyVerbs = TARGET_VERBS.filter(v => v !== currentSentence.verb);
+            const decoyVerb = decoyVerbs[Math.floor(Math.random() * decoyVerbs.length)];
+            const decoyLane = laneChoices.filter(l => l !== correctLane)[Math.floor(Math.random() * 2)];
+
+            [{ verb: currentSentence.verb, lane: correctLane }, { verb: decoyVerb, lane: decoyLane }].forEach(item => {
+                const spriteMat = new THREE.SpriteMaterial({ map: getVerbTexture(item.verb) });
+                const sprite = new THREE.Sprite(spriteMat);
+                sprite.scale.set(2.35, 2.35, 1);
+                sprite.position.set(LANES[item.lane], 2.0, -95);
+                scene.add(sprite);
+                wordOrbs.push({ mesh: sprite, verb: item.verb, lane: item.lane });
+            });
+        }
+
+        function spawnParticles(pos, colorHex, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.2, 0.2, 0.2),
+                    new THREE.MeshBasicMaterial({ color: colorHex })
+                );
+                p.position.copy(pos);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 8,
+                    Math.random() * 6 + 2,
+                    (Math.random() - 0.5) * 8
+                );
+                scene.add(p);
+                particles.push({ mesh: p, vel, life: 0.6 });
+            }
+        }
+
+        /* =====================================================================
+         * 10. CONTROLS (Keyboard, Swipe, Touch Buttons)
+         * ===================================================================== */
+        function moveLane(dir) {
+            if (gameState !== 'playing') return;
+            laneIndex = Math.max(0, Math.min(2, laneIndex + dir));
+            targetX = LANES[laneIndex];
+        }
+
+        function doJump() {
+            if (gameState !== 'playing') return;
+            if (!isJumping) {
+                isJumping = true;
+                isSliding = false;
+                velY = activePowerups.superJump > 0 ? 18 : 13.5;
+                playSFX('jump');
+            }
+        }
+
+        function doSlide() {
+            if (gameState !== 'playing') return;
+            if (!isSliding) {
+                isSliding = true;
+                slideTimer = 0.65;
+                if (isJumping) velY = -14;
+                playSFX('slide');
+            }
+        }
+
+        function handleTouchBtn(action, e) {
+            e.preventDefault();
+            initAudio();
+            if (action === 'left') moveLane(-1);
+            else if (action === 'right') moveLane(1);
+            else if (action === 'up') doJump();
+            else if (action === 'down') doSlide();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            initAudio();
+            if (e.key === 'Escape' && (gameState === 'playing' || gameState === 'paused')) {
+                togglePause();
+                return;
+            }
+            if (gameState !== 'playing') return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
+            else if (e.key === 'ArrowUp' || e.key === ' ' || e.key === 'w' || e.key === 'W') { e.preventDefault(); doJump(); }
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') doSlide();
+        });
+
+        // Swipe detection
+        let touchStartX = 0, touchStartY = 0;
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        window.addEventListener('touchend', (e) => {
+            if (gameState !== 'playing' || e.changedTouches.length === 0) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dx) < 25 && Math.abs(dy) < 25) return;
+            initAudio();
+            if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+            else (dy < 0 ? doJump() : doSlide());
+        }, { passive: true });
+
+        /* =====================================================================
+         * 11. GAME FLOW (Start, Pause, Game Over, Victory)
+         * ===================================================================== */
+        function setDifficulty(d) {
+            difficulty = d;
+            ['easy', 'normal', 'hard'].forEach(k => {
+                const btn = document.getElementById(`diff-${k}`);
+                btn.className = k === d
+                    ? 'px-3 py-1 rounded-full text-xs sm:text-sm font-bold border-2 border-emerald-400 bg-emerald-500/80 text-white'
+                    : 'px-3 py-1 rounded-full text-xs sm:text-sm font-bold border-2 border-transparent bg-slate-800/70 text-slate-200';
+            });
+        }
+
+        function startGame(mode, worldIdx = 0) {
+            initAudio();
+            closeModals();
+            gameMode = mode;
+            currentWorldIdx = worldIdx;
+            applyWorldTheme(WORLDS[worldIdx]);
+            buildCharacter(saveData.selectedChar);
+            clearEntities();
+
+            score = 0;
+            distance = 0;
+            runCoins = 0;
+            lives = 3;
+            missionsDone = 0;
+            learnedWordsThisRun.clear();
+            laneIndex = 1;
+            targetX = 0;
+            player.position.set(0, 0, 0);
+            playerY = 0;
+            velY = 0;
+            isJumping = false;
+            isSliding = false;
+            invulnTimer = 0;
+            spawnTimer = 1.2;
+            wordSpawnTimer = 2.0;
+
+            activePowerups = {
+                magnet: 0,
+                shield: saveData.selectedChar === 'tonkla',
+                superJump: 0,
+                speedBoost: 0,
+                wordMagnet: 0
+            };
+
+            baseSpeed = difficulty === 'easy' ? 10.5 : (difficulty === 'normal' ? 14 : 18);
+            speed = baseSpeed;
+
+            document.getElementById('hud-mode-label').textContent =
+                mode === 'story' ? WORLDS[worldIdx].name : (mode === 'endless' ? 'ENDLESS RUN' : 'WORD CHALLENGE');
+
+            pickNextSentence();
+            updateHUD();
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-hud').classList.remove('hidden');
+            gameState = 'playing';
+        }
+
+        function restartCurrentGame() {
+            startGame(gameMode, currentWorldIdx);
+        }
+
+        function togglePause() {
+            if (gameState === 'playing') {
+                gameState = 'paused';
+                document.getElementById('screen-pause').classList.remove('hidden');
+            } else if (gameState === 'paused') {
+                gameState = 'playing';
+                document.getElementById('screen-pause').classList.add('hidden');
+            }
+        }
+
+        function returnToMenu() {
+            gameState = 'menu';
+            clearEntities();
+            document.getElementById('screen-hud').classList.add('hidden');
+            document.getElementById('screen-pause').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+            updateMenuStats();
+        }
+
+        function finishGame(isVictory = false) {
+            gameState = 'gameover';
+            document.getElementById('screen-hud').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.remove('hidden');
+
+            const earnedExp = Math.floor(score / 10) + missionsDone * 25;
+            saveData.coins += runCoins;
+            saveData.exp += earnedExp;
+            saveData.level = Math.floor(saveData.exp / 200) + 1;
+            if (score > saveData.highScore) saveData.highScore = Math.floor(score);
+            if (distance > saveData.highDist) saveData.highDist = Math.floor(distance);
+            if (isVictory && gameMode === 'story' && !saveData.completedWorlds.includes(currentWorldIdx)) {
+                saveData.completedWorlds.push(currentWorldIdx);
+            }
+            persistSave();
+
+            const stars = isVictory ? '⭐⭐⭐' : (missionsDone >= 3 ? '⭐⭐' : '⭐');
+            document.getElementById('go-stars').textContent = stars;
+            document.getElementById('go-title').textContent = isVictory ? 'พิชิตอาณาจักรสำเร็จ!' : 'จบการวิ่ง!';
+            document.getElementById('go-subtitle').textContent = isVictory
+                ? `เก่งมาก! ผ่าน ${WORLDS[currentWorldIdx].name} แล้ว`
+                : 'ฝึกวิ่งเก็บคำกริยาต่อไปเพื่อทำลายสถิติใหม่!';
+            document.getElementById('go-score').textContent = Math.floor(score);
+            document.getElementById('go-dist').textContent = `${Math.floor(distance)} ม.`;
+            document.getElementById('go-coins').textContent = runCoins;
+            document.getElementById('go-missions').textContent = missionsDone;
+            document.getElementById('go-exp').textContent = `+${earnedExp}`;
+
+            const wordsEl = document.getElementById('go-words');
+            wordsEl.innerHTML = learnedWordsThisRun.size > 0
+                ? [...learnedWordsThisRun].map(w => `<span class="px-2.5 py-0.5 rounded-full text-white" style="background:${VERB_COLORS[w]}">${w}</span>`).join('')
+                : '<span class="text-slate-400 text-xs">ยังไม่ได้เก็บคำกริยาในรอบนี้</span>';
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = Math.floor(score);
+            document.getElementById('hud-dist').textContent = Math.floor(distance);
+            document.getElementById('hud-coins').textContent = runCoins;
+            document.getElementById('hud-lives').textContent = '❤️'.repeat(Math.max(0, lives));
+
+            const pBox = document.getElementById('hud-powerups');
+            const badges = [];
+            if (activePowerups.shield) badges.push('🛡️ โล่');
+            if (activePowerups.magnet > 0) badges.push(`🧲 ${Math.ceil(activePowerups.magnet)}s`);
+            if (activePowerups.superJump > 0) badges.push(`🚀 ${Math.ceil(activePowerups.superJump)}s`);
+            if (activePowerups.speedBoost > 0) badges.push(`⚡ ${Math.ceil(activePowerups.speedBoost)}s`);
+            if (activePowerups.wordMagnet > 0) badges.push(`✨ ${Math.ceil(activePowerups.wordMagnet)}s`);
+            pBox.innerHTML = badges.map(b => `<span class="px-2 py-0.5 rounded-full bg-slate-900/75 border border-white/30 text-[11px] font-bold">${b}</span>`).join('');
+        }
+
+        /* =====================================================================
+         * 12. MODALS & UI HELPERS
+         * ===================================================================== */
+        function openModal(id) {
+            closeModals();
+            if (id === 'modal-story') renderWorlds();
+            if (id === 'modal-characters') renderCharacters();
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModals() {
+            ['modal-story', 'modal-characters', 'modal-collection', 'modal-settings', 'modal-howto']
+                .forEach(id => document.getElementById(id).classList.add('hidden'));
+        }
+
+        function updateMenuStats() {
+            document.getElementById('menu-level').textContent = saveData.level;
+            document.getElementById('menu-coins').textContent = saveData.coins;
+            document.getElementById('char-coins').textContent = saveData.coins;
+            const expPct = Math.min(100, (saveData.exp % 200) / 2);
+            document.getElementById('menu-exp-bar').style.width = `${expPct}%`;
+        }
+
+        function renderWorlds() {
+            const container = document.getElementById('world-list');
+            container.innerHTML = WORLDS.map((w, idx) => {
+                const done = saveData.completedWorlds.includes(idx);
+                return `
+                    <button onclick="startGame('story', ${idx})" class="btn-3d rounded-2xl p-3 text-left flex items-center justify-between border-2 border-white/20" style="background: linear-gradient(135deg, ${VERB_COLORS[w.verb]}cc, #1e293b);">
+                        <div>
+                            <div class="text-xs font-bold text-white/80">WORLD ${idx + 1} • ${w.theme}</div>
+                            <div class="text-base sm:text-lg font-extrabold text-white">${w.name}</div>
+                        </div>
+                        <span class="text-2xl">${done ? '✅' : '▶️'}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderCharacters() {
+            document.getElementById('char-coins').textContent = saveData.coins;
+            const container = document.getElementById('character-list');
+            container.innerHTML = CHARACTERS.map(c => {
+                const unlocked = saveData.unlockedChars.includes(c.id);
+                const selected = saveData.selectedChar === c.id;
+                return `
+                    <div class="bg-slate-800/90 rounded-2xl p-3 border-2 ${selected ? 'border-amber-400' : 'border-white/10'} flex flex-col justify-between gap-2 text-center">
+                        ${getCharacterPreviewSVG(c.id)}
+                        <div>
+                            <div class="text-sm font-extrabold text-white">${c.name}</div>
+                            <div class="text-[11px] text-slate-300">${c.perk}</div>
+                        </div>
+                        ${unlocked
+                            ? `<button onclick="selectChar('${c.id}')" class="w-full py-1.5 rounded-xl font-bold text-xs ${selected ? 'bg-amber-400 text-slate-900' : 'bg-emerald-500 text-white'}">${selected ? 'ใช้งานอยู่' : 'เลือก'}</button>`
+                            : `<button onclick="buyChar('${c.id}')" class="w-full py-1.5 rounded-xl font-bold text-xs bg-yellow-500 text-slate-900">ปลดล็อก 🪙${c.cost}</button>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectChar(id) {
+            saveData.selectedChar = id;
+            persistSave();
+            buildCharacter(id);
+            renderCharacters();
+        }
+        function buyChar(id) {
+            const c = CHARACTERS.find(x => x.id === id);
+            if (!c || saveData.coins < c.cost) {
+                showToast('เหรียญไม่พอ!', 'bg-rose-500');
+                return;
+            }
+            saveData.coins -= c.cost;
+            saveData.unlockedChars.push(id);
+            saveData.selectedChar = id;
+            persistSave();
+            buildCharacter(id);
+            updateMenuStats();
+            renderCharacters();
+            showToast(`ปลดล็อก ${c.name} สำเร็จ!`, 'bg-emerald-500');
+        }
+
+        function toggleSound() {
+            saveData.soundOn = !saveData.soundOn;
+            document.getElementById('btn-sound-toggle').textContent = saveData.soundOn ? 'เปิด' : 'ปิด';
+            document.getElementById('btn-sound-toggle').className = `px-4 py-1.5 rounded-xl font-bold ${saveData.soundOn ? 'bg-emerald-500' : 'bg-rose-600'}`;
+            updateToneVolume();
+            persistSave();
+        }
+        function setVolume(val) {
+            saveData.volume = val / 100;
+            document.getElementById('vol-label').textContent = `${val}%`;
+            updateToneVolume();
+            persistSave();
+        }
+
+        /* =====================================================================
+         * 13. MAIN ANIMATION & PHYSICS LOOP
+         * ===================================================================== */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.elapsedTime;
+
+            if (gameState === 'menu') {
+                // Idle 2D Chibi character showcase
+                player.position.set(0, 0.2, 2.5);
+                player.rotation.y = 0;
+                currentAnimState = 'idle';
+                drawChibiFrame(saveData.selectedChar, currentAnimState, elapsed);
+                camera.position.set(0, 3.6, 8.2);
+                camera.lookAt(0, 1.8, 0);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (gameState === 'gameover') {
+                currentAnimState = (document.getElementById('go-title').textContent.includes('สำเร็จ')) ? 'victory' : 'defeat';
+                drawChibiFrame(saveData.selectedChar, currentAnimState, elapsed);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (gameState === 'playing') {
+                player.rotation.y = 0;
+                animTime += dt;
+                // Powerup timers
+                if (activePowerups.magnet > 0) activePowerups.magnet -= dt;
+                if (activePowerups.superJump > 0) activePowerups.superJump -= dt;
+                if (activePowerups.speedBoost > 0) activePowerups.speedBoost -= dt;
+                if (activePowerups.wordMagnet > 0) activePowerups.wordMagnet -= dt;
+                if (invulnTimer > 0) invulnTimer -= dt;
+                shieldBubble.visible = activePowerups.shield;
+
+                // Speed progression
+                speed = baseSpeed + Math.min(10, distance / 200) + (activePowerups.speedBoost > 0 ? 7 : 0);
+                const moveZ = speed * dt;
+                distance += moveZ * 0.45;
+                score += moveZ * 0.6;
+
+                // Smooth lane transition
+                player.position.x += (targetX - player.position.x) * Math.min(1, dt * 15);
+
+                // Jump physics
+                if (isJumping) {
+                    playerY += velY * dt;
+                    velY -= 36 * dt;
+                    if (playerY <= 0) {
+                        playerY = 0;
+                        velY = 0;
+                        isJumping = false;
+                    }
+                }
+                player.position.y = playerY;
+                if (charShadow) {
+                    charShadow.position.y = -playerY + 0.04;
+                    const sScale = Math.max(0.4, 1 - playerY * 0.12);
+                    charShadow.scale.set(sScale, sScale, 1);
+                }
+
+                // Slide physics
+                if (isSliding) {
+                    slideTimer -= dt;
+                    if (slideTimer <= 0) {
+                        isSliding = false;
+                    }
+                }
+
+                // Determine 2D Animation State
+                if (invulnTimer > 0.9) currentAnimState = 'hit';
+                else if (isSliding) currentAnimState = 'slide';
+                else if (isJumping) currentAnimState = velY >= 0 ? 'jump' : 'fall';
+                else currentAnimState = 'run';
+
+                drawChibiFrame(saveData.selectedChar, currentAnimState, elapsed);
+
+                // Scenery scrolling
+                sceneryProps.forEach(p => {
+                    p.position.z += moveZ;
+                    if (p.position.z > 15) p.position.z -= 180;
+                });
+
+                // Spawning
+                spawnTimer -= dt;
+                if (spawnTimer <= 0) {
+                    spawnObstacleWave();
+                    spawnTimer = Math.max(0.85, 2.2 - (speed - 16) * 0.04);
+                }
+                wordSpawnTimer -= dt;
+                if (wordSpawnTimer <= 0) {
+                    spawnVerbOrb();
+                    wordSpawnTimer = 3.8;
+                }
+
+                // Move & check Obstacles
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    const o = obstacles[i];
+                    o.mesh.position.z += moveZ;
+                    const dx = Math.abs(o.mesh.position.x - player.position.x);
+                    const dz = Math.abs(o.mesh.position.z - player.position.z);
+
+                    if (dx < 1.15 && dz < (o.type === 'tall' ? 2.6 : 0.9) && invulnTimer <= 0) {
+                        let hit = false;
+                        if (o.type === 'low' && playerY < 1.1) hit = true;
+                        else if (o.type === 'high' && !isSliding) hit = true;
+                        else if (o.type === 'tall') hit = true;
+
+                        if (hit) {
+                            if (activePowerups.shield) {
+                                activePowerups.shield = false;
+                                invulnTimer = 1.2;
+                                cameraShake = 0.4;
+                                playSFX('hit');
+                                spawnParticles(player.position, 0x38bdf8, 12);
+                                showToast('โล่ป้องกันการชน!', 'bg-sky-500');
+                            } else {
+                                lives--;
+                                invulnTimer = 1.5;
+                                cameraShake = 0.6;
+                                playSFX('hit');
+                                spawnParticles(player.position, 0xef4444, 15);
+                                showToast('ชนสิ่งกีดขวาง!', 'bg-rose-500');
+                                if (lives <= 0) finishGame(false);
+                            }
+                            scene.remove(o.mesh);
+                            obstacles.splice(i, 1);
+                            continue;
+                        }
+                    }
+                    if (o.mesh.position.z > 12) {
+                        scene.remove(o.mesh);
+                        obstacles.splice(i, 1);
+                    }
+                }
+
+                // Move & check Coins
+                const magnetRange = activePowerups.magnet > 0 || saveData.selectedChar === 'pudding' ? 7.5 : 0;
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    const c = coins[i];
+                    c.mesh.position.z += moveZ;
+                    c.mesh.rotation.z += dt * 4;
+                    if (magnetRange > 0 && c.mesh.position.z > -10 && c.mesh.position.z < 4) {
+                        c.mesh.position.x += (player.position.x - c.mesh.position.x) * dt * 10;
+                    }
+                    if (Math.abs(c.mesh.position.x - player.position.x) < 1.1 && Math.abs(c.mesh.position.z - player.position.z) < 1.1) {
+                        const mult = saveData.selectedChar === 'q' ? 2 : 1;
+                        runCoins += 1 * mult;
+                        score += 10;
+                        playSFX('coin');
+                        scene.remove(c.mesh);
+                        coins.splice(i, 1);
+                        continue;
+                    }
+                    if (c.mesh.position.z > 10) {
+                        scene.remove(c.mesh);
+                        coins.splice(i, 1);
+                    }
+                }
+
+                // Move & check Word Orbs
+                for (let i = wordOrbs.length - 1; i >= 0; i--) {
+                    const w = wordOrbs[i];
+                    w.mesh.position.z += moveZ;
+                    if (activePowerups.wordMagnet > 0 && w.verb === currentSentence.verb && w.mesh.position.z > -14) {
+                        w.mesh.position.x += (player.position.x - w.mesh.position.x) * dt * 10;
+                    }
+                    if (Math.abs(w.mesh.position.x - player.position.x) < 1.3 && Math.abs(w.mesh.position.z - player.position.z) < 1.3) {
+                        if (w.verb === currentSentence.verb) {
+                            playSFX('verb_ok');
+                            missionsDone++;
+                            score += 150;
+                            runCoins += 10;
+                            learnedWordsThisRun.add(w.verb);
+                            spawnParticles(w.mesh.position, 0x10b981, 18);
+                            updateSentenceHUD(true);
+                            showToast(`เก็บคำกริยา "${w.verb}" สำเร็จ!`, 'bg-emerald-500');
+
+                            if (gameMode === 'story' && missionsDone >= targetMissions) {
+                                setTimeout(() => finishGame(true), 600);
+                            } else {
+                                setTimeout(() => { if (gameState === 'playing') pickNextSentence(); }, 850);
+                            }
+                        } else {
+                            playSFX('verb_wrong');
+                            showToast(`คำว่า "${w.verb}" ยังไม่ตรงภารกิจ ลองหาคำอื่นนะ!`, 'bg-amber-600');
+                        }
+                        scene.remove(w.mesh);
+                        wordOrbs.splice(i, 1);
+                        continue;
+                    }
+                    if (w.mesh.position.z > 10) {
+                        scene.remove(w.mesh);
+                        wordOrbs.splice(i, 1);
+                    }
+                }
+
+                // Move & check Powerups
+                for (let i = powerups.length - 1; i >= 0; i--) {
+                    const p = powerups[i];
+                    p.mesh.position.z += moveZ;
+                    p.mesh.rotation.y += dt * 3;
+                    if (Math.abs(p.mesh.position.x - player.position.x) < 1.2 && Math.abs(p.mesh.position.z - player.position.z) < 1.2) {
+                        playSFX('powerup');
+                        if (p.type === 'shield') { activePowerups.shield = true; showToast('ได้รับ โล่ป้องกัน!', 'bg-sky-500'); }
+                        else if (p.type === 'magnet') { activePowerups.magnet = 8; showToast('ได้รับ แม่เหล็กดูดเหรียญ!', 'bg-rose-500'); }
+                        else if (p.type === 'superJump') { activePowerups.superJump = 8; showToast('ได้รับ กระโดดสูง!', 'bg-emerald-500'); }
+                        else if (p.type === 'speedBoost') { activePowerups.speedBoost = 5; showToast('ได้รับ วิ่งเร็ว!', 'bg-orange-500'); }
+                        else if (p.type === 'wordMagnet') { activePowerups.wordMagnet = 8; showToast('ได้รับ แม่เหล็กคำกริยา!', 'bg-purple-500'); }
+                        scene.remove(p.mesh);
+                        powerups.splice(i, 1);
+                        continue;
+                    }
+                    if (p.mesh.position.z > 10) {
+                        scene.remove(p.mesh);
+                        powerups.splice(i, 1);
+                    }
+                }
+
+                // Particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.life -= dt;
+                    p.mesh.position.addScaledVector(p.vel, dt);
+                    p.vel.y -= 15 * dt;
+                    p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                    if (p.life <= 0) {
+                        scene.remove(p.mesh);
+                        particles.splice(i, 1);
+                    }
+                }
+
+                // Camera follow & shake
+                let shakeX = 0, shakeY = 0;
+                if (cameraShake > 0) {
+                    shakeX = (Math.random() - 0.5) * cameraShake;
+                    shakeY = (Math.random() - 0.5) * cameraShake;
+                    cameraShake = Math.max(0, cameraShake - dt * 2);
+                }
+                camera.position.set(player.position.x * 0.45 + shakeX, 5.5 + playerY * 0.3 + shakeY, 9.5);
+                camera.lookAt(player.position.x * 0.3, 2, -6);
+
+                updateHUD();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            loadSave();
+            animate();
+        };
+    </script>
+</body>
+</html>
